@@ -26,10 +26,10 @@ DOCS_ATIVA = os.getenv("DOCS", "1") == "1"
 
 # nome -> (rótulo para o usuário, endereço interno)
 SERVICOS = {
-    "usuarios": ("Usuários", os.getenv("USUARIOS_URL", "http://localhost:8001")),
-    "inventario": ("Inventário", os.getenv("INVENTARIO_URL", "http://localhost:8002")),
-    "chamados": ("Chamados", os.getenv("CHAMADOS_URL", "http://localhost:8003")),
-    "notificacoes": ("Notificações", os.getenv("NOTIFICACOES_URL", "http://localhost:8004")),
+    "usuarios": ("Usuários", os.getenv("USUARIOS_URL", "http://127.0.0.1:8001")),
+    "inventario": ("Inventário", os.getenv("INVENTARIO_URL", "http://127.0.0.1:8002")),
+    "chamados": ("Chamados", os.getenv("CHAMADOS_URL", "http://127.0.0.1:8003")),
+    "notificacoes": ("Notificações", os.getenv("NOTIFICACOES_URL", "http://127.0.0.1:8004")),
 }
 # Só estas rotas saem do gateway. /saude e /openapi.json dos serviços não ficam expostos.
 ROTAS = {"auth": "usuarios", "usuarios": "usuarios", "ativos": "inventario",

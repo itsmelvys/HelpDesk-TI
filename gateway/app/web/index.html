@@ -3,47 +3,79 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#092D5E">
 <title>HelpDesk TI</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23092D5E'/%3E%3Cpath d='M9 8v16M23 8v16M9 16h14' stroke='%23FFAD19' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/estilo.css">
 </head>
 <body>
-<header>
-  <div><b>HelpDesk TI</b> <span>· versão monolítica</span></div>
-  <div class="usuario" id="barra" hidden><span id="quem"></span><button id="sair" type="button">Sair</button></div>
-</header>
 
-<form class="card login" id="tela-login">
-  <h1>Entrar</h1>
-  <p>Use seu e-mail e senha.</p>
-  <label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required value="carla@empresa.com">
-  <label for="senha">Senha</label><input id="senha" type="password" autocomplete="current-password" required>
-  <p><button type="submit">Entrar</button></p>
-  <div id="erro-login" class="erro"></div>
-  <div class="contas">Contas de exemplo (senha definida em <code>SENHA_EXEMPLO</code>, veja o README):<br>
-    <code>admin@empresa.com</code> administrador · <code>carla@empresa.com</code> técnica · <code>ana@empresa.com</code> solicitante</div>
-</form>
-
-<main id="tela-sistema" hidden>
-  <section>
-    <div class="kpis" id="kpis"></div>
-    <div class="card">
-      <h2>Chamados</h2>
-      <table><thead><tr><th>#</th><th>Chamado</th><th>Prioridade</th><th>Status</th><th>Técnico</th><th>Prazo (SLA)</th><th>Ações</th></tr></thead><tbody id="lista"></tbody></table>
-      <div id="erro" class="erro"></div>
-    </div>
+<div class="entrada" id="tela-login">
+  <section class="capa">
+    <div class="marca"><span class="logo" aria-hidden="true">H</span> HelpDesk TI</div>
+    <h1>Suporte que continua<br><em>mesmo quando algo para.</em></h1>
+    <p>Cada parte do sistema é um serviço independente. Veja agora quem está no ar:</p>
+    <div class="servicos" id="servicos-login"></div>
   </section>
-  <aside class="side">
-    <form class="card" id="novo">
-      <h2>Abrir chamado</h2>
-      <label for="titulo">Título</label><input id="titulo" required minlength="3" maxlength="120" value="Sem acesso à internet">
-      <label for="descricao">Descrição</label><textarea id="descricao" rows="2" required minlength="3" maxlength="2000">O cabo está conectado, mas não navega.</textarea>
-      <label for="prioridade">Prioridade</label><select id="prioridade"><option value="baixa">Baixa (72 h)</option><option value="media">Média (24 h)</option><option value="alta" selected>Alta (8 h)</option><option value="critica">Crítica (4 h)</option></select>
-      <label for="ativo">Equipamento</label><select id="ativo"></select>
-      <p><button type="submit">Abrir chamado</button></p>
-    </form>
-    <div class="card"><h2>Minhas notificações</h2><div id="avisos"></div></div>
-  </aside>
-</main>
+  <form class="formulario" id="form-login">
+    <h2>Entrar</h2>
+    <p>Use seu e-mail e senha.</p>
+    <label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required value="carla@empresa.com">
+    <label for="senha">Senha</label><input id="senha" type="password" autocomplete="current-password" required>
+    <div id="erro-login" class="erro" role="alert"></div>
+    <button type="submit" class="grande">Entrar</button>
+    <div class="contas">
+      <small>Contas de exemplo (clique para preencher o e-mail)</small>
+      <button type="button" class="chip" data-email="carla@empresa.com">Carla · técnica</button>
+      <button type="button" class="chip" data-email="ana@empresa.com">Ana · solicitante</button>
+      <button type="button" class="chip" data-email="bruno@empresa.com">Bruno · solicitante</button>
+      <button type="button" class="chip" data-email="admin@empresa.com">Admin</button>
+    </div>
+  </form>
+</div>
+
+<div id="tela-sistema" hidden>
+  <header>
+    <div class="miolo">
+      <div class="marca"><span class="logo" aria-hidden="true">H</span> HelpDesk TI <small>microsserviços</small></div>
+      <div class="usuario"><span class="avatar" id="avatar" aria-hidden="true"></span><span id="quem"></span><button id="sair" type="button" class="contorno">Sair</button></div>
+    </div>
+  </header>
+  <div class="faixa"><div class="miolo servicos" id="servicos" aria-live="polite"></div></div>
+
+  <main class="miolo">
+    <section>
+      <div class="kpis" id="kpis" role="group" aria-label="Filtrar por status"></div>
+      <div id="aviso-falha" class="alerta" role="alert" hidden></div>
+      <div class="titulo">
+        <h2>Chamados</h2>
+        <input id="busca" type="search" placeholder="Buscar por título, pessoa ou número" aria-label="Buscar chamado">
+      </div>
+      <div id="lista" class="lista"></div>
+    </section>
+    <aside>
+      <form class="card" id="novo">
+        <h2>Abrir chamado</h2>
+        <label for="titulo">Título</label><input id="titulo" required minlength="3" maxlength="120" placeholder="Ex.: Sem acesso à internet">
+        <label for="descricao">Descrição</label><textarea id="descricao" rows="3" required minlength="3" maxlength="2000" placeholder="O que está acontecendo?"></textarea>
+        <label for="prioridade">Prioridade</label><select id="prioridade"><option value="baixa">Baixa (72 h)</option><option value="media">Média (24 h)</option><option value="alta" selected>Alta (8 h)</option><option value="critica">Crítica (4 h)</option></select>
+        <label for="ativo">Equipamento</label><select id="ativo"><option value="">Nenhum</option></select>
+        <button type="submit" class="grande">Abrir chamado</button>
+      </form>
+      <div class="card"><h2>Minhas notificações</h2><div id="avisos"></div></div>
+    </aside>
+  </main>
+</div>
+
+<dialog id="detalhe" aria-labelledby="d-titulo">
+  <div class="d-topo"><h2 id="d-titulo"></h2><button type="button" id="d-fechar" class="contorno" aria-label="Fechar detalhe">✕</button></div>
+  <div id="d-corpo"></div>
+  <h3>Comentários</h3>
+  <div id="d-comentarios"></div>
+  <form id="d-form"><label for="d-texto">Novo comentário</label><textarea id="d-texto" rows="2" required maxlength="2000"></textarea><button type="submit">Comentar</button></form>
+</dialog>
+
+<div id="toasts" role="status" aria-live="polite"></div>
 <script src="/app.js"></script>
 </body>
 </html>
