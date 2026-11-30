@@ -1,22 +1,163 @@
+name: helpdesk
+
+# Configuração comum a todos os serviços Python
+x-servico: &servico
+  restart: unless-stopped
+  read_only: true
+  tmpfs:
+    - /tmp
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
+x-ambiente: &ambiente
+  JWT_SEGREDO: ${JWT_SEGREDO:-}
+  JWT_SEGREDO_ARQUIVO: /segredos/jwt/valor     # usado só se JWT_SEGREDO não vier do .env
+  DADOS_EXEMPLO: ${DADOS_EXEMPLO:-1}
+  DOCS: ${DOCS:-1}
+  TZ: ${TZ:-America/Recife}                    # prazos (SLA) no horário local
+
+x-depende-segredos: &depende-segredos
+  segredos:
+    condition: service_completed_successfully
+
 services:
-  helpdesk:
-    build: .
-    ports:
-      - "127.0.0.1:8000:8000"   # só acessível pelo próprio computador
-    env_file:
-      - path: .env
-        required: false
-    environment:
-      DADOS_EXEMPLO: ${DADOS_EXEMPLO:-1}
-    volumes:
-      - dados:/dados
-    read_only: true
-    tmpfs:
-      - /tmp
-    security_opt:
-      - no-new-privileges:true
+  # Roda uma vez e termina: cria segredos aleatórios se ainda não existirem.
+  # Assim "docker compose up --build" funciona sem ajuste manual e sem segredo no código.
+  segredos:
+    image: python:3.12-slim
+    network_mode: none
     cap_drop:
       - ALL
+    security_opt:
+      - no-new-privileges:true
+    command:
+      - python
+      - -c
+      - |
+        import os, pathlib, secrets
+        for nome in ("jwt", "redis"):
+            p = pathlib.Path("/segredos", nome, "valor")
+            if not p.exists():
+                p.write_text(secrets.token_urlsafe(48))
+            os.chmod(p, 0o444)
+    volumes:
+      - segredo_jwt:/segredos/jwt
+      - segredo_redis:/segredos/redis
 
+  gateway:
+    <<: *servico
+    build: ./gateway
+    ports:
+      - "127.0.0.1:8000:8000"    # única porta publicada, só no próprio computador
+    environment:
+      USUARIOS_URL: http://usuarios:8000
+      INVENTARIO_URL: http://inventario:8000
+      CHAMADOS_URL: http://chamados:8000
+      NOTIFICACOES_URL: http://notificacoes:8000
+      DOCS: ${DOCS:-1}
+      TZ: ${TZ:-America/Recife}
+    networks: [borda, servicos]
+
+  usuarios:
+    <<: *servico
+    build: ./servicos/usuarios
+    environment:
+      <<: *ambiente
+      TOKEN_MINUTOS: ${TOKEN_MINUTOS:-30}
+      SENHA_EXEMPLO: ${SENHA_EXEMPLO:-Helpdesk2026}
+      REDIS_URL: redis://redis:6379/0
+      REDIS_SENHA_ARQUIVO: /segredos/redis/valor
+    volumes:
+      - dados_usuarios:/dados
+      - segredo_jwt:/segredos/jwt:ro
+      - segredo_redis:/segredos/redis:ro
+    networks: [servicos, fila]
+    depends_on:
+      <<: *depende-segredos
+
+  inventario:
+    <<: *servico
+    build: ./servicos/inventario
+    environment:
+      <<: *ambiente
+    volumes:
+      - dados_inventario:/dados
+      - segredo_jwt:/segredos/jwt:ro
+    networks: [servicos]
+    depends_on:
+      <<: *depende-segredos
+
+  chamados:
+    <<: *servico
+    build: ./servicos/chamados
+    environment:
+      <<: *ambiente
+      USUARIOS_URL: http://usuarios:8000
+      INVENTARIO_URL: http://inventario:8000
+      REDIS_URL: redis://redis:6379/0
+      REDIS_SENHA_ARQUIVO: /segredos/redis/valor
+    volumes:
+      - dados_chamados:/dados
+      - segredo_jwt:/segredos/jwt:ro
+      - segredo_redis:/segredos/redis:ro
+    networks: [servicos, fila]
+    depends_on:
+      <<: *depende-segredos
+
+  notificacoes:
+    <<: *servico
+    build: ./servicos/notificacoes
+    environment:
+      <<: *ambiente
+      REDIS_URL: redis://redis:6379/0
+      REDIS_SENHA_ARQUIVO: /segredos/redis/valor
+    volumes:
+      - dados_notificacoes:/dados
+      - segredo_jwt:/segredos/jwt:ro
+      - segredo_redis:/segredos/redis:ro
+    networks: [servicos, fila]
+    depends_on:
+      <<: *depende-segredos
+
+  redis:
+    <<: *servico
+    image: redis:8-alpine
+    user: redis
+    # A senha vai em um arquivo na memória, para não aparecer na lista de processos
+    command:
+      - sh
+      - -c
+      - |
+        umask 077
+        printf 'requirepass %s\nappendonly yes\ndir /data\n' "$$(cat /segredos/redis/valor)" > /tmp/redis.conf
+        exec redis-server /tmp/redis.conf
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$(cat /segredos/redis/valor) redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    volumes:
+      - fila_redis:/data
+      - segredo_redis:/segredos/redis:ro
+    networks: [fila]
+    depends_on:
+      <<: *depende-segredos
+
+networks:
+  borda: {}           # gateway <-> computador
+  servicos:
+    internal: true    # gateway <-> serviços, sem acesso de fora nem à internet
+  fila:
+    internal: true    # só quem publica ou consome eventos alcança o Redis
+
+# Um volume (banco) por serviço: nenhum contêiner monta o banco de outro
 volumes:
-  dados:
+  dados_usuarios:
+  dados_inventario:
+  dados_chamados:
+  dados_notificacoes:
+  fila_redis:
+  segredo_jwt:
+  segredo_redis:

@@ -7,7 +7,15 @@ permissions:
 
 jobs:
   testes:
+    name: ${{ matrix.projeto }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        projeto: [servicos/usuarios, servicos/inventario, servicos/chamados, servicos/notificacoes, gateway]
+    defaults:
+      run:
+        working-directory: ${{ matrix.projeto }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -16,7 +24,21 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements-dev.txt
-      - name: Testes (inclui testes de segurança)
+      - name: Testes do serviço (inclui segurança)
         run: pytest -q
       - name: Dependências com falhas conhecidas
         run: pip-audit -r requirements.txt
+
+  sistema:
+    name: Sistema completo no Docker
+    runs-on: ubuntu-latest
+    needs: testes
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: docker compose up --build -d
+      - name: Fluxo completo, segurança e falhas, pelo gateway
+        run: python3 scripts/verificar.py --falhas
+      - if: failure()
+        run: docker compose ps -a && docker compose logs --tail 60

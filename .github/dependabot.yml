@@ -1,7 +1,7 @@
 version: 2
 updates:
   - package-ecosystem: pip
-    directory: /
+    directories: ["/servicos/*", "/gateway"]
     schedule:
       interval: weekly
   - package-ecosystem: github-actions
@@ -9,6 +9,6 @@ updates:
     schedule:
       interval: weekly
   - package-ecosystem: docker
-    directory: /
+    directories: ["/servicos/*", "/gateway"]
     schedule:
       interval: weekly
