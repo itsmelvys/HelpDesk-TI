@@ -38,7 +38,7 @@ def esperar(condicao, segundos=40):
         try:
             if condicao():
                 return True
-        except (OSError, ValueError, KeyError):
+        except (OSError, ValueError, KeyError, TypeError):  # ainda voltando
             pass
         time.sleep(0.5)
     return False
