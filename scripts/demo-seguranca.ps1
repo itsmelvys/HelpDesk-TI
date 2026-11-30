@@ -1,5 +1,5 @@
 # Mostra, para o video: 401 sem token e 404 ao tentar ver o chamado de outra pessoa.
-$base = "http://localhost:8000"
+$base = "http://127.0.0.1:8000"
 
 function Chamar($titulo, $metodo, $rota, $token) {
     $cab = @{}

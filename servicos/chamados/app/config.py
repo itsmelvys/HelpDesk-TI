@@ -25,8 +25,8 @@ JWT_ALGORITMO = "HS256"
 JWT_EMISSOR = "helpdesk-ti"
 
 # Outros serviços (no Docker, o nome do contêiner)
-USUARIOS_URL = os.getenv("USUARIOS_URL", "http://localhost:8001")
-INVENTARIO_URL = os.getenv("INVENTARIO_URL", "http://localhost:8002")
+USUARIOS_URL = os.getenv("USUARIOS_URL", "http://127.0.0.1:8001")
+INVENTARIO_URL = os.getenv("INVENTARIO_URL", "http://127.0.0.1:8002")
 HTTP_TIMEOUT = float(os.getenv("HTTP_TIMEOUT", "2"))           # segundos, no total
 DISJUNTOR_FALHAS = int(os.getenv("DISJUNTOR_FALHAS", "3"))     # falhas seguidas até abrir
 DISJUNTOR_ESPERA = float(os.getenv("DISJUNTOR_ESPERA", "10"))  # segundos até testar de novo

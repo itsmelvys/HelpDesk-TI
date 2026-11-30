@@ -10,7 +10,7 @@ import time
 import urllib.error
 import urllib.request
 
-BASE = "http://localhost:8000"
+BASE = "http://127.0.0.1:8000"
 SENHA = "Helpdesk2026"
 sys.stdout.reconfigure(encoding="utf-8")
 
