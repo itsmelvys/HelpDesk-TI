@@ -69,6 +69,7 @@ def test_disjuntor_abre_para_de_chamar_e_fecha_sozinho(cliente, contas, rede):
     assert cliente.get("/saude").json()["disjuntores_abertos"] == ["Inventário"]
 
     rede.falha, d._liberado_em = None, 0  # o serviço voltou e a espera acabou
+    assert cliente.get("/saude").json()["disjuntores_abertos"] == []  # não anuncia falha antiga
     assert abrir(cliente, contas).status_code == 201
     assert cliente.get("/saude").json()["disjuntores_abertos"] == []
 

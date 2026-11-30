@@ -31,6 +31,11 @@ class Disjuntor:
     def aberto(self) -> bool:
         return self._falhas >= self.max_falhas
 
+    @property
+    def recusando(self) -> bool:
+        """Aberto e ainda dentro da espera. Depois dela, a próxima chamada testa o serviço."""
+        return self.aberto and time.monotonic() < self._liberado_em
+
     def permite(self) -> bool:
         with self._trava:
             if not self.aberto:

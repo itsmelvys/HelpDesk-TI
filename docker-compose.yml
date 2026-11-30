@@ -59,6 +59,9 @@ services:
       DOCS: ${DOCS:-1}
       TZ: ${TZ:-America/Recife}
     networks: [borda, servicos]
+    # O gateway só fala com contêineres. Sem isto, o nome de um serviço parado seria procurado
+    # no DNS da internet (uns 4 s por consulta), atrasando até os serviços que estão no ar.
+    dns: [127.0.0.1]
 
   usuarios:
     <<: *servico

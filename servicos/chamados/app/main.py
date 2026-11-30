@@ -55,5 +55,5 @@ def saude(db: Session = Depends(get_db)):
     return {
         "servico": NOME_SERVICO, "status": "ok",
         "eventos_pendentes": eventos.pendentes(db),
-        "disjuntores_abertos": [c.nome for c in (clientes.usuarios, clientes.inventario) if c.disjuntor.aberto],
+        "disjuntores_abertos": [c.nome for c in (clientes.usuarios, clientes.inventario) if c.disjuntor.recusando],
     }
