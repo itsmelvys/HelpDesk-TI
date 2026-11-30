@@ -1,155 +1,128 @@
-# HelpDesk TI · versão monolítica
+# HelpDesk TI · microsserviços
 
-Sistema de chamados de TI (no estilo de um GLPI simplificado), feito em **Python + FastAPI**.
-É a aplicação base da atividade de **Arquitetura de Software**: hoje ela é um **monólito**;
-a missão de cada aluno é transformá-la em **microsserviços** (veja [DESAFIO.md](DESAFIO.md)).
+> 🎬 **Vídeo de demonstração:** _(colar aqui o link do YouTube ou do Google Drive)_
 
-## Telas do sistema
+Sistema de chamados de TI transformado de [monólito](https://github.com/prof-filipecavalcante/helpdesk-ti)
+em microsserviços, para a disciplina de **Arquitetura de Software** (Prof. Filipe Cavalcante).
+O enunciado está em [DESAFIO.md](DESAFIO.md).
 
-![Demonstração: entrar, abrir, atribuir, resolver e fechar um chamado](docs/demo.gif)
+| Login | Painel | Detalhe e comentários | Inventário fora do ar |
+|---|---|---|---|
+| ![Login](docs/01-login.png) | ![Painel](docs/02-painel.png) | ![Detalhe](docs/03-detalhe.png) | ![Falha](docs/04-inventario-fora.png) |
 
-| Login | Painel do técnico | Chamado resolvido |
+## Arquitetura
+
+```mermaid
+flowchart TB
+    Tela[Tela do HelpDesk] -->|porta 8000, a única publicada| GW[API Gateway]
+    subgraph servicos[rede interna: servicos]
+        GW --> SU[Usuários e login]
+        GW --> SI[Inventário]
+        GW --> SC[Chamados]
+        GW --> SN[Notificações]
+        SC -->|HTTP + token<br>timeout e disjuntor| SU
+        SC -->|HTTP + token<br>timeout e disjuntor| SI
+    end
+    SU --> BU[(usuarios.db)]
+    SI --> BI[(inventario.db)]
+    SC --> BC[(chamados.db<br>+ caixa de saída)]
+    SN --> BN[(notificacoes.db)]
+    subgraph fila[rede interna: fila]
+        R[[Redis Stream]]
+    end
+    SC -. ChamadoAberto<br>ChamadoAtribuido<br>ChamadoResolvido .-> R
+    R -.-> SN
+    SU -. limite de login .-> R
+```
+
+| Projeto | Responsabilidade | Banco |
 |---|---|---|
-| ![Login](docs/01-login.png) | ![Painel](docs/02-painel.png) | ![Chamado resolvido](docs/03-chamado-resolvido.png) |
-
-## O que o sistema faz
-
-- **Login** com e-mail e senha; cada pessoa vê e faz só o que o seu perfil permite.
-- Cadastra **usuários** e **equipamentos** (inventário de TI).
-- **Abre chamados** com prioridade e calcula o prazo de atendimento (SLA): crítica 4 h, alta 8 h, média 24 h, baixa 72 h.
-- **Atribui** chamados a técnicos, controla o **status** e aceita **comentários**.
-- Registra **notificações** quando um chamado é aberto, atribuído ou resolvido.
-- Mostra um **painel** com totais por status e chamados atrasados.
-
-### Perfis e permissões
-
-| Ação | Solicitante | Técnico | Administrador |
-|---|:-:|:-:|:-:|
-| Abrir chamado | ✅ | ✅ | ✅ |
-| Ver chamados | só os seus | todos | todos |
-| Comentar | nos seus | todos | todos |
-| Atribuir e resolver | ❌ | ✅ | ✅ |
-| Fechar ou reabrir um chamado resolvido | os seus | ✅ | ✅ |
-| Cadastrar equipamentos | ❌ | ✅ | ✅ |
-| Cadastrar usuários | ❌ | ❌ | ✅ |
+| `gateway` | Porta de entrada, tela, `/saude` de todos, `/docs` único | não tem |
+| `servicos/usuarios` | Cadastro, login e emissão do token | volume `dados_usuarios` |
+| `servicos/inventario` | Equipamentos | volume `dados_inventario` |
+| `servicos/chamados` | Chamados, SLA, comentários e publicação de eventos | volume `dados_chamados` |
+| `servicos/notificacoes` | Consome eventos e grava os avisos | volume `dados_notificacoes` |
 
 ## Como rodar
 
-**Com Docker**
+Só precisa do Docker:
 
 ```bash
 docker compose up --build
 ```
 
-**Sem Docker** (Python 3.11 ou mais novo)
+- Tela: http://localhost:8000
+- Documentação da API: http://localhost:8000/docs
+- Saúde dos serviços: http://localhost:8000/saude
 
-```bash
-pip install -r requirements-dev.txt
-uvicorn app.main:app --reload
-```
+O arquivo `.env` é opcional (copie de `.env.example`). Se `JWT_SEGREDO` não vier dele, o contêiner
+`segredos` gera um valor aleatório na primeira vez, guarda em um volume e termina.
 
-Depois abra:
+Contas de exemplo, todas com a senha **`Helpdesk2026`**:
 
-- Tela do HelpDesk: http://localhost:8000
-- Documentação da API (Swagger): http://localhost:8000/docs (clique em **Authorize** e cole o token do login)
-
-### Contas de acesso
-
-Não é preciso criar conta: o sistema já começa com estes usuários.
-Todos usam a senha **`Helpdesk2026`**.
-
-| E-mail | Perfil | O que pode fazer |
-|---|---|---|
-| `admin@empresa.com` | Administrador | Tudo, inclusive cadastrar usuários |
-| `carla@empresa.com` | Técnica | Ver todos os chamados, atribuir, resolver e cadastrar equipamentos |
-| `diego@empresa.com` | Técnico | O mesmo que a Carla |
-| `ana@empresa.com` | Solicitante | Abrir chamados e ver só os próprios |
-| `bruno@empresa.com` | Solicitante | O mesmo que a Ana |
-
-Dicas:
-
-- Para testar o fluxo completo (abrir, atribuir, resolver e fechar), entre como **Carla**.
-- Para testar as permissões, entre como **Ana**: ela não vê os chamados do Bruno.
-- Para trocar a senha de todas as contas, defina `SENHA_EXEMPLO` no arquivo `.env`.
-- As contas só são criadas quando o sistema sobe com `DADOS_EXEMPLO=1` (o padrão), e só na primeira vez, com o banco vazio.
-
-> Estas contas têm senha conhecida e servem só para aula. Em produção, use `DADOS_EXEMPLO=0`.
-
-### Configuração
-
-Copie `.env.example` para `.env` e ajuste. O principal é o `JWT_SEGREDO`, que assina os logins.
-O arquivo `.env` nunca deve ir para o GitHub (ele já está no `.gitignore`).
+| E-mail | Perfil |
+|---|---|
+| `carla@empresa.com`, `diego@empresa.com` | Técnico |
+| `ana@empresa.com`, `bruno@empresa.com` | Solicitante |
+| `admin@empresa.com` | Administrador |
 
 ## Testes
 
+Cada serviço tem os seus e roda sozinho:
+
 ```bash
+cd servicos/chamados        # ou usuarios, inventario, notificacoes, ../gateway
+pip install -r requirements-dev.txt
 pytest -q
 ```
 
-São 36 testes, incluindo **testes de segurança** (`tests/test_seguranca.py`): login, token falso ou vencido,
-bloqueio de tentativas, permissões por perfil, campos extras e limites de tamanho.
-A cada envio ao GitHub, os testes rodam sozinhos e o `pip-audit` confere se alguma dependência tem falha conhecida.
+São 112: Usuários 20, Inventário 16, Chamados 38, Notificações 19 e Gateway 19.
+Com o sistema no ar, `python scripts/verificar.py --falhas` confere tudo pelo gateway e para e religa
+Inventário, Notificações e Redis. O GitHub Actions executa as duas coisas a cada envio.
 
-## Segurança
+## O que mudou e o que melhorou
 
-Veja o que está protegido e o que fazer antes de usar em produção em [SECURITY.md](SECURITY.md).
+| Antes (monólito) | Agora |
+|---|---|
+| Chamada de função entre módulos | HTTP com **tempo limite total de 2 s**, nova tentativa e **disjuntor** |
+| Um erro derruba tudo | Cada serviço cai sozinho; os outros continuam e a tela mostra qual caiu |
+| Notificação gravada junto com o chamado | **Evento** em Redis Stream, com confirmação de leitura |
+| Um banco com chaves estrangeiras | Um banco por serviço; a existência é conferida por HTTP |
+| Limite de login em memória | **Redis**, com memória como reserva |
+| Comentários só pela API | Comentários na tela, busca, filtros, barra de SLA e saúde ao vivo |
 
-## Arquitetura atual (monólito)
+## Decisões
 
-Uma aplicação, um banco e uma implantação. O código é dividido em **módulos**, e cada módulo
-só usa a **porta pública** do outro (o arquivo `servico.py`).
+**Caixa de saída (outbox).** Gravar no banco e publicar na fila são duas operações: se a segunda falhasse,
+o aviso se perderia. O evento é gravado na mesma transação do chamado e uma thread o envia depois.
+Com a fila parada, os chamados continuam abrindo e a tela mostra quantos eventos esperam.
 
-```mermaid
-flowchart TB
-    Tela[Tela do HelpDesk] --> API
-    subgraph API[Aplicação HelpDesk · um processo]
-        Auth[auth]
-        Usuarios[usuarios]
-        Inventario[inventario]
-        Chamados[chamados]
-        Notificacoes[notificacoes]
-        Auth -->|confere a senha| Usuarios
-        Chamados -->|chamada de função| Usuarios
-        Chamados -->|chamada de função| Inventario
-        Chamados -->|chamada de função| Notificacoes
-    end
-    API --> BD[(Banco único)]
-```
+**Avisos sem repetição.** A entrega é "pelo menos uma vez", então um evento pode chegar repetido. Cada um
+tem um id único no banco de Notificações, e o repetido é ignorado. Evento inválido vai para outra fila.
 
-```
-app/
-├── main.py            # junta os módulos e sobe a aplicação
-├── config.py          # configurações (variáveis de ambiente)
-├── database.py        # conexão com o banco único
-├── seguranca_http.py  # cabeçalhos de segurança e limite de tamanho
-├── erros.py           # erros de negócio
-├── dados_exemplo.py   # dados iniciais (só para aula)
-├── web/               # tela: index.html, app.js, estilo.css
-├── auth/              # senhas (scrypt), tokens JWT, login, limite de tentativas
-├── usuarios/          # modelos, esquemas, repositorio, servico (público), rotas
-├── inventario/
-├── chamados/          # depende de usuarios, inventario e notificacoes
-└── notificacoes/
-```
+**Disjuntor.** Após 3 falhas seguidas, Chamados para de chamar o serviço por 10 s e responde 503 na hora.
+Depois deixa uma chamada de teste passar e se recupera sozinho.
 
-Em `app/chamados/servico.py`, os comentários `# vira chamada HTTP` e `# vira evento` marcam
-os pontos que mudam quando o sistema for separado.
+**Token conferido localmente.** Inventário, Chamados e Notificações validam a assinatura sem chamar Usuários.
+Assim, se Usuários cair, quem já entrou continua trabalhando. O custo: uma conta desativada só perde o
+acesso a esses três serviços quando o token vence, por isso a validade caiu de 60 para 30 minutos.
 
-## Rotas principais
+**Código repetido de propósito.** Conferência de token e configuração existem em cada serviço. Uma
+biblioteca comum obrigaria a publicar todos juntos.
 
-Todas exigem login, exceto `/auth/login` e `/saude`.
+**SQLite por serviço.** Cada arquivo fica em um volume que só o seu contêiner monta. O endereço vem de
+`DATABASE_URL`.
 
-| Método | Rota | O que faz | Quem pode |
-|---|---|---|---|
-| POST | `/auth/login` | Entra e recebe o token | Todos |
-| GET | `/auth/eu` | Dados de quem está logado | Logado |
-| POST | `/usuarios` | Cria usuário | Admin |
-| GET | `/usuarios` | Lista usuários (sem e-mail) | Logado |
-| POST / GET | `/ativos` | Cria e lista equipamentos | Técnico e admin / logado |
-| POST | `/chamados` | Abre chamado em nome de quem está logado | Logado |
-| GET | `/chamados` | Lista chamados | Logado (solicitante vê só os seus) |
-| GET | `/chamados/painel` | Totais por status e atrasados | Logado |
-| PATCH | `/chamados/{id}/atribuir` | Atribui a um técnico | Técnico e admin |
-| PATCH | `/chamados/{id}/status` | Muda o status | Técnico e admin (solicitante: fechar ou reabrir) |
-| POST | `/chamados/{id}/comentarios` | Comenta no chamado | Envolvidos |
-| GET | `/notificacoes` | Minhas notificações | Logado |
+**Gateway sem regra de negócio.** Ele encaminha por lista de permissão e descarta cabeçalhos forjados (como
+`X-Forwarded-For`). Cria um `X-Request-ID` por pedido, repassado aos serviços e registrado nos logs.
+
+**Identidade visual.** Azul-marinho `#092D5E`/`#011C46` e âmbar `#FFAD19`, a paleta do Stock4event.
+
+## O que ficou mais difícil
+
+- A rede falha e demora: toda chamada precisa de tempo limite e plano B.
+- A notificação chega instantes depois (consistência eventual).
+- São mais peças para publicar e acompanhar.
+- HS256 usa um segredo comum a todos. Em produção, o próximo passo seria RS256, em que só Usuários assina.
+
+A segurança está detalhada em [SECURITY.md](SECURITY.md).

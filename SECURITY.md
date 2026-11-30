@@ -8,21 +8,23 @@ for colocar o sistema em produção.
 
 | Risco | Proteção |
 |---|---|
-| Acesso sem login | Todas as rotas, exceto `/auth/login`, `/saude` e a tela, exigem token JWT (`Authorization: Bearer ...`). |
+| Acesso sem login | Todas as rotas, exceto `/auth/login`, `/saude` e a tela, exigem token JWT (`Authorization: Bearer ...`). **Cada serviço confere o token por conta própria.** |
 | Senhas vazadas do banco | Senhas guardadas só como hash **scrypt** com sal aleatório. A senha nunca é salva nem devolvida pela API. |
-| Adivinhar senhas | Bloqueio temporário após 5 tentativas erradas (por e-mail e endereço). Mensagem igual para e-mail inexistente e senha errada. |
+| Adivinhar senhas | Bloqueio temporário após 5 tentativas erradas (por e-mail e endereço), contado no Redis, com memória como reserva se ele cair. Mensagem igual para e-mail inexistente e senha errada. |
 | Token falsificado | Token assinado (HS256) com segredo do servidor, com validade, emissor e algoritmo fixos (tokens `alg: none` são recusados). |
 | Ver ou mexer no que não é seu | Permissões por perfil: o solicitante só vê os próprios chamados e notificações; só técnicos e administradores atribuem e resolvem; só administradores criam usuários. |
 | Agir em nome de outra pessoa | O solicitante e o autor do comentário vêm do token, não do corpo da requisição. Campos extras são recusados. |
 | Descobrir o que existe | Chamado de outra pessoa responde "não encontrado" (404), sem revelar que existe. A lista de usuários não mostra e-mails. |
 | XSS na tela | Todo texto vindo da API é escapado antes de entrar no HTML; não há scripts embutidos na página; política CSP só permite scripts do próprio servidor. |
 | Clickjacking e outros | Cabeçalhos `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`. |
-| Dados enormes | Limites de tamanho em todos os campos e corpo da requisição limitado a 64 KB. |
+| Dados enormes | Limites de tamanho em todos os campos e corpo da requisição limitado a 64 KB, no gateway (inclusive envio em pedaços) e em cada serviço. |
 | SQL injection | Acesso ao banco só pelo SQLAlchemy, com parâmetros (sem SQL montado com texto). |
 | Erros que vazam detalhes | Erros de banco respondem com mensagem genérica. |
 | Dependências vulneráveis | Versões fixas, `pip-audit` no GitHub Actions a cada envio e Dependabot semanal. |
-| Contêiner | Roda como usuário sem privilégios, sistema de arquivos somente leitura, sem capacidades extras, porta exposta só em `127.0.0.1`. |
-| Segredos no código | Segredos só por variável de ambiente (`.env`, fora do Git). |
+| Contêiner | Roda como usuário sem privilégios, sistema de arquivos somente leitura, sem capacidades extras, porta exposta só em `127.0.0.1` e só no gateway. |
+| Acesso direto a serviços e bancos | Redes Docker internas, sem portas publicadas; o Redis exige senha e fica em rede separada; cada banco em um volume próprio. |
+| Cabeçalhos forjados | O gateway só repassa uma lista fixa de cabeçalhos e define ele mesmo `X-Forwarded-For` e `X-Request-ID`. |
+| Segredos no código | Segredos só por variável de ambiente (`.env`, fora do Git) ou gerados no primeiro início e guardados em volume. Sem segredo, o serviço não inicia. |
 
 ## Antes de usar em produção
 
@@ -30,7 +32,8 @@ for colocar o sistema em produção.
 - Rode com `DADOS_EXEMPLO=0` (os usuários de exemplo têm senha conhecida) e `DOCS=0`.
 - Coloque o sistema atrás de HTTPS (por exemplo, um proxy reverso com certificado).
 - Troque o SQLite por um banco gerenciado (PostgreSQL) com backup.
-- O limite de tentativas de login fica em memória: com várias instâncias, use um armazenamento compartilhado (Redis).
+- Troque HS256 por RS256: hoje todos os serviços conhecem o segredo que assina os tokens.
+- Uma conta desativada perde o acesso a Usuários na hora, mas aos outros serviços só quando o token vence (30 min).
 
 ## Como relatar um problema
 
