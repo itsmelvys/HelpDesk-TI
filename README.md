@@ -1,6 +1,6 @@
 # HelpDesk TI · microsserviços · Leticia
 
-> 🎬 **Vídeo de demonstração:** _(colar aqui o link do YouTube ou do Google Drive)_
+> 🎬 **Vídeo de demonstração:** [assistir no Google Drive](https://drive.google.com/drive/folders/1d0Mz0El0Cvmidu3ajKJ7ccwy_6G8D4dv?usp=drive_link). Professor, o vídeo tem uns 4 minutos e meio e mostra o sistema rodando, o que mudou do monólito pra cá, os testes e o código. A pasta tem também a legenda.
 
 Sistema de chamados de TI transformado de [monólito](https://github.com/prof-filipecavalcante/helpdesk-ti)
 em microsserviços, para a disciplina de **Arquitetura de Software** (Prof. Filipe Cavalcante).
